@@ -1,0 +1,24 @@
+# Care advocate demo
+
+One local process runs Eleanor Martinez's wheelchair case. LangGraph decides the next party. The model only writes the mock phone transcript and extracts fields from it.
+
+## Run
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open http://127.0.0.1:8000 and start a scenario.
+
+`happy` finds a supplier and a signed K0001 order. The other scenarios are `supplier_silent`, `wrong_code`, `order_lost`, `patient_quiet`, and `suppliers_exhausted`.
+
+Waits that stand for the next business day last a couple of seconds. The timeline says so. If Eleanor does not answer the call panel, `patient_quiet` times out in about 8 seconds and the other scenarios time out in about 40. Silence does not cancel the wheelchair.
+
+## What is stored
+
+The running graph is in memory. Snapshots and events are mirrored into schema `dme` on the configured Postgres database. That schema is created on startup. Tables outside `dme` are not modified.
+
+Copy `.env.example` if you are pointing the process at a different model or database. Do not commit `.env`.

@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Care advocate</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font: 15px/1.4 Arial, sans-serif; color: #1c1c1c; background: #f3f1eb; }
+    header, main { max-width: 1100px; margin: 0 auto; padding: 18px 20px; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+    h1 { font-size: 22px; margin: 0; }
+    .who { display: flex; align-items: center; gap: 10px; }
+    p { margin: 0; }
+    .muted { color: #5c584f; }
+    select, button, textarea { font: inherit; }
+    button { background: #1c1c1c; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+    button.ghost { background: #fff; color: #1c1c1c; border: 1px solid #cfcabc; }
+    select, textarea { border: 1px solid #cfcabc; border-radius: 6px; padding: 8px; background: #fff; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    #start-row[hidden], #reset[hidden] { display: none; }
+    .chip { font-size: 12px; border: 1px solid #cfcabc; background: #fff; border-radius: 999px; padding: 3px 8px; color: #5c584f; }
+    .now { min-height: 1.4em; margin: 0 0 10px; color: #5c584f; }
+    .graph {
+      position: relative;
+      background-color: #fbfaf7;
+      background-image: radial-gradient(#e3ded2 1.1px, transparent 1.1px);
+      background-size: 18px 18px;
+      border: 1px solid #e4e0d6;
+      border-radius: 12px;
+      padding: 28px 16px 22px;
+    }
+    #edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .hubs { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: center; gap: 22px; }
+    button.node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 220px;
+      max-width: 30%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    .icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #fff;
+      border: 1.5px solid #cfcabc;
+      color: #1c1c1c;
+    }
+    .icon svg { width: 30px; height: 30px; display: block; }
+    .role { margin-top: 8px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #6d685e; }
+    .role, .name, .status { position: relative; z-index: 1; background: #fbfaf7; padding: 0 4px; border-radius: 3px; }
+    .name { margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .status { margin-top: 3px; font-size: 13px; line-height: 1.3; color: #5c584f; min-height: 2.6em; }
+    .node.wait .icon { background: #f8f1dc; border-color: #a6842e; color: #6d5210; }
+    .node.wait .status { color: #6d5210; }
+    .node.ok .icon { background: #e7f2e6; border-color: #2f6b3a; color: #1f4d2a; }
+    .node.ok .status { color: #1f4d2a; }
+    .node.bad .icon { background: #f8ebe7; border-color: #8d3b2c; color: #6d2c21; }
+    .node.bad .status { color: #6d2c21; }
+    .node.live .icon { box-shadow: 0 0 0 4px #efe6cc; }
+    .node.chosen .icon { border-width: 2.5px; }
+    .node.picked .name, .node.picked .role { text-decoration: underline; text-underline-offset: 3px; }
+    button.node:focus-visible .icon { outline: 2px solid #1c1c1c; outline-offset: 3px; }
+    .link-label {
+      position: relative;
+      z-index: 1;
+      align-self: flex-start;
+      margin-top: 26px;
+      background: #fff;
+      border: 1px solid #e4e0d6;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      color: #5c584f;
+    }
+    .card {
+      margin-top: 12px;
+      background: #fff;
+      border: 1px solid #e4e0d6;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card[hidden] { display: none; }
+    .card pre {
+      white-space: pre-wrap;
+      background: #f6f5f2;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      max-height: 160px;
+      overflow: auto;
+      margin: 8px 0 0;
+    }
+    #panel {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 300px;
+      background: #fff;
+      border: 1px solid #1c1c1c;
+      border-radius: 8px;
+      padding: 12px;
+      display: none;
+      z-index: 2;
+    }
+    @media (max-width: 800px) {
+      header { flex-direction: column; align-items: stretch; }
+      .hubs { flex-direction: column; align-items: center; }
+      button.node { max-width: 240px; }
+      .link-label { margin-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="who">
+      <h1>Eleanor Martinez</h1>
+      <span id="chip" class="chip">Not started</span>
+    </div>
+    <div class="row">
+      <div class="row" id="start-row">
+      <select id="scenario">
+        <option value="happy">happy</option>
+        <option value="supplier_silent">supplier silent</option>
+        <option value="wrong_code">wrong code</option>
+        <option value="order_lost">order lost</option>
+        <option value="patient_quiet">patient quiet</option>
+        <option value="suppliers_exhausted">suppliers exhausted</option>
+      </select>
+      <button id="start" type="button">Start case</button>
+      </div>
+      <button id="reset" type="button" class="ghost" hidden>Reset</button>
+    </div>
+  </header>
+  <main>
+    <p id="now" class="now">Wheelchair K0001. The graph fills in as each call comes back.</p>
+    <div id="graph" class="graph">
+      <svg id="edges"></svg>
+      <div class="hubs">
+        <button type="button" class="node" id="node-pcp" data-id="pcp">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="6" y="4.5" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M9 4.5h6v2.2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M12 10.5v5M9.5 13h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="role">PCP</span>
+          <span class="name">Dr. Sarah Chen</span>
+          <span class="status">Not started</span>
+        </button>
+        <span id="order-label" class="link-label">order</span>
+        <button type="button" class="node" id="node-patient" data-id="patient">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M6 19.2c1.1-3.1 3.2-4.6 6-4.6s4.9 1.5 6 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="role">Patient</span>
+          <span class="name">Eleanor Martinez</span>
+          <span class="status">Not started</span>
+        </button>
+        <span id="match-label" class="link-label">match</span>
+        <button type="button" class="node" id="node-supplier" data-id="supplier">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 20V10l8-5 8 5v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M4 20h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="role">Supplier</span>
+          <span class="status">Not started</span>
+        </button>
+      </div>
+    </div>
+    <div id="card" class="card" hidden>
+      <strong id="card-title"></strong>
+      <p id="card-status" class="muted"></p>
+      <p id="card-copy"></p>
+      <pre id="card-transcript" hidden></pre>
+    </div>
+  </main>
+  <aside id="panel">
+    <strong id="panel-title">Call</strong>
+    <p id="panel-copy" class="muted"></p>
+    <textarea id="panel-note" rows="3" placeholder="Optional note"></textarea>
+    <div class="row" id="panel-actions"></div>
+  </aside>
+  <script>
+    let caseId = null;
+    let source = null;
+    let lastSeq = 0;
+    let snap = null;
+    let events = [];
+    let selected = null;
+
+    const panel = document.querySelector("#panel");
+
+    function shortName(name) {
+      return name
+        .replace(/ Equipment$/, "")
+        .replace(/ Medical Supply Co$/, "")
+        .replace(/ Medical Supply$/, "")
+        .replace(/ & DME$/, "")
+        .replace(/ DME Services$/, "")
+        .replace(/ Durable Medical$/, "")
+        .replace(/ Home Health Supply$/, " Home Health")
+        .replace(/ Home Medical$/, "")
+        .replace(/ Medical$/, "");
+    }
+
+    function etaPhrase(days) {
+      if (days == null) return "";
+      return days === 1 ? " · 1 day" : " · " + days + " days";
+    }
+
+    function supplierMatch() {
+      const rows = (snap && snap.suppliers) || [];
+      const eligible = rows
+        .filter((row) => row.eligibility === "eligible" && row.handoff !== "dropped")
+        .sort((a, b) => (a.eta_days == null ? 99 : a.eta_days) - (b.eta_days == null ? 99 : b.eta_days) || a.distance_mi - b.distance_mi);
+      const selected = rows.find((row) => snap && row.name === snap.selected_supplier) || null;
+      const reached = rows.filter((row) => row.attempts || (row.eligibility && row.eligibility !== "not_called"));
+      if (!snap) return {status: "Not started", tone: "idle", label: "match", who: null, others: [], live: false};
+      if (snap.status === "delivered" && selected) {
+        return {status: "Delivered · " + shortName(selected.name), tone: "ok", label: "delivered", who: selected, others: [], live: false};
+      }
+      if (selected && selected.handoff === "confirmed") {
+        const watching = snap.phase === "watch";
+        return {
+          status: (watching ? "Confirming delivery · " : "Matched with ") + shortName(selected.name),
+          tone: watching ? "wait" : "ok",
+          label: watching ? "delivery" : "matched",
+          who: selected,
+          others: [],
+          live: watching
+        };
+      }
+      if (snap.status === "cancelled") {
+        return {status: "Released", tone: "bad", label: "released", who: selected || reached.at(-1) || null, others: [], live: false};
+      }
+      if (snap.escalation && snap.escalation.reason === "suppliers_exhausted") {
+        return {status: "No match", tone: "bad", label: "none", who: reached.at(-1) || null, others: [], live: false};
+      }
+      if (eligible.length) {
+        const best = eligible[0];
+        return {
+          status: "Matches with " + shortName(best.name) + etaPhrase(best.eta_days),
+          tone: "ok",
+          label: shortName(best.name),
+          who: best,
+          others: eligible.slice(1),
+          live: snap.phase === "handoff"
+        };
+      }
+      return {status: "Matching", tone: "wait", label: "matching", who: reached.at(-1) || null, others: [], live: false};
+    }
+
+    function pcpState() {
+      if (!snap) return ["Not started", "idle", "order"];
+      const code = snap.pcp.code || "";
+      const map = {
+        not_received: ["Order not received", "bad", "not received"],
+        in_progress: ["Writing the order", "wait", "in progress"],
+        signed: ["Signed · " + (code || "K0001"), "ok", code || "K0001"],
+        signed_wrong_code: ["Wrong code · " + (code || "not K0001"), "bad", code || "wrong code"]
+      };
+      return map[snap.pcp.order_status] || [snap.pcp.order_status, "idle", "order"];
+    }
+
+    function patientState() {
+      if (!snap) return ["Not started", "idle"];
+      if (snap.status === "cancelled") return ["Cancelled", "bad"];
+      if (snap.waiting_on === "patient" || snap.phase === "await_patient") return ["On the phone", "wait"];
+      if (snap.patient_share.unreachable) return ["Didn't answer", "wait"];
+      if (snap.patient_share.acknowledged) return ["Understood the 20%", "ok"];
+      if (snap.status === "delivered") return ["Chair delivered", "ok"];
+      if (events.some((event) => event.type === "patient.responded")) return ["Continuing", "ok"];
+      if (snap.patient_share.communicated) return ["Told about delivery", "wait"];
+      return ["Not contacted", "idle"];
+    }
+
+    function applyNode(el, status, tone, flags) {
+      el.querySelector(".status").textContent = status;
+      el.classList.remove("idle", "wait", "ok", "bad", "live", "chosen", "picked");
+      el.classList.add(tone);
+      if (flags.live) el.classList.add("live");
+      if (flags.chosen) el.classList.add("chosen");
+      if (flags.picked) el.classList.add("picked");
+    }
+
+    function paint() {
+      const pcp = pcpState();
+      const patient = patientState();
+      const match = supplierMatch();
+      applyNode(document.querySelector("#node-pcp"), pcp[0], pcp[1], {picked: selected === "pcp"});
+      applyNode(document.querySelector("#node-patient"), patient[0], patient[1], {
+        live: snap && (snap.waiting_on === "patient" || snap.phase === "await_patient"),
+        picked: selected === "patient"
+      });
+      applyNode(document.querySelector("#node-supplier"), match.status, match.tone, {
+        live: match.live,
+        picked: selected === "supplier"
+      });
+      document.querySelector("#order-label").textContent = pcp[2];
+      document.querySelector("#match-label").textContent = match.label;
+      const chip = document.querySelector("#chip");
+      if (!snap) chip.textContent = "Not started";
+      else if (snap.waiting_on === "patient") chip.textContent = "Waiting on Eleanor";
+      else if (snap.waiting_on === "human") chip.textContent = "With a person";
+      else if (snap.status === "delivered") chip.textContent = "Delivered";
+      else if (snap.status === "cancelled") chip.textContent = "Cancelled";
+      else chip.textContent = "Working";
+      const finished = !snap || snap.status === "delivered" || snap.status === "cancelled";
+      document.querySelector("#start-row").hidden = !finished;
+      document.querySelector("#reset").hidden = finished;
+      document.querySelector("#now").textContent = snap ? snap.next_action : "Wheelchair K0001. The graph fills in as each call comes back.";
+      paintCard();
+      requestAnimationFrame(drawEdges);
+    }
+
+    function partyEvents(id) {
+      if (id === "patient") return events.filter((event) => event.party === "Eleanor Martinez");
+      if (id === "pcp") return events.filter((event) => event.party === "Sunrise Family Medicine" || event.party === "Dr. Sarah Chen");
+      const who = supplierMatch().who;
+      return who ? events.filter((event) => event.party === who.name) : [];
+    }
+
+    function paintCard() {
+      const card = document.querySelector("#card");
+      if (!selected) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      const transcript = document.querySelector("#card-transcript");
+      const mine = partyEvents(selected);
+      const spoken = mine.filter((event) => event.transcript).slice(-1)[0];
+      let title = "";
+      let status = "";
+      let copy = "";
+      if (selected === "pcp") {
+        title = snap ? snap.pcp.pcp_name : "Dr. Sarah Chen";
+        status = pcpState()[0];
+        copy = snap ? (snap.pcp.practice + " · " + snap.pcp.phone + (snap.pcp.detail ? ". " + snap.pcp.detail : "")) : "Sunrise Family Medicine";
+      } else if (selected === "patient") {
+        title = "Eleanor Martinez";
+        status = patientState()[0];
+        const share = snap && snap.patient_share;
+        copy = snap ? snap.patient.address + ". " + snap.patient.coverage + "." : "4821 N Damen Ave, Apt 2B, Chicago.";
+        if (share && share.communicated) {
+          copy += " Illustrative approved amount $" + share.illustrative_approved_usd + ". About $" + share.illustrative_owed_usd + " is 20%. Not the Medicare fee schedule.";
+        }
+      } else {
+        const match = supplierMatch();
+        title = "Supplier";
+        status = match.status;
+        const row = match.who;
+        copy = row ? (row.name + " · " + row.distance_mi + " mi · " + row.city + " · " + row.phone + (row.detail ? ". " + row.detail : "")) : "Still calling the directory.";
+        if (match.others.length) {
+          copy += " Also matches with " + match.others.map((row) => shortName(row.name) + etaPhrase(row.eta_days)).join(", ") + ".";
+        }
+      }
+      document.querySelector("#card-title").textContent = title;
+      document.querySelector("#card-status").textContent = status;
+      document.querySelector("#card-copy").textContent = copy;
+      if (spoken) {
+        transcript.hidden = false;
+        transcript.textContent = spoken.transcript;
+      } else {
+        transcript.hidden = true;
+        transcript.textContent = "";
+      }
+    }
+
+    function choose(id) {
+      selected = selected === id ? null : id;
+      paint();
+    }
+
+    function center(el, board) {
+      const rect = el.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2 - board.left,
+        y: rect.top + rect.height / 2 - board.top,
+        r: rect.width / 2
+      };
+    }
+
+    function drawEdges() {
+      const board = document.querySelector("#graph");
+      const svg = document.querySelector("#edges");
+      const bounds = board.getBoundingClientRect();
+      svg.setAttribute("viewBox", "0 0 " + board.clientWidth + " " + board.clientHeight);
+      svg.replaceChildren();
+      const patient = center(document.querySelector("#node-patient .icon"), bounds);
+      const anchors = [document.querySelector("#node-pcp"), document.querySelector("#node-supplier")];
+      anchors.forEach((node) => {
+        const icon = center(node.querySelector(".icon"), bounds);
+        const dx = icon.x - patient.x;
+        const dy = icon.y - patient.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", patient.x + (dx / len) * patient.r);
+        line.setAttribute("y1", patient.y + (dy / len) * patient.r);
+        line.setAttribute("x2", icon.x - (dx / len) * icon.r);
+        line.setAttribute("y2", icon.y - (dy / len) * icon.r);
+        const hot = node.classList.contains("chosen") || node.classList.contains("live");
+        const quiet = node.classList.contains("idle");
+        line.setAttribute("stroke", quiet ? "#c4beb2" : "#1c1c1c");
+        line.setAttribute("stroke-width", hot ? "2.25" : "1.5");
+        svg.appendChild(line);
+      });
+    }
+
+    function addEvent(event) {
+      if (event.seq <= lastSeq) return;
+      lastSeq = event.seq;
+      events.push(event);
+      paint();
+    }
+
+    async function refresh() {
+      if (!caseId) return;
+      const response = await fetch("/cases/" + caseId);
+      snap = await response.json();
+      paint();
+      showPanel(snap);
+    }
+
+    function showPanel(current) {
+      const actions = document.querySelector("#panel-actions");
+      const note = document.querySelector("#panel-note");
+      actions.innerHTML = "";
+      if (current.waiting_on === "patient") {
+        panel.style.display = "block";
+        note.style.display = "block";
+        document.querySelector("#panel-title").textContent = "Call with Eleanor";
+        document.querySelector("#panel-copy").textContent = "Continue, or cancel the wheelchair. Silence keeps the delivery moving.";
+        addAction("Continue", () => sendPatient("continue"));
+        addAction("Cancel", () => sendPatient("cancel"), true);
+        return;
+      }
+      if (current.waiting_on === "human") {
+        panel.style.display = "block";
+        note.style.display = "block";
+        const packet = current.escalation || {};
+        document.querySelector("#panel-title").textContent = "A person has the case";
+        document.querySelector("#panel-copy").textContent = (packet.recommended_action || "") + " " + (packet.already_true || "");
+        addAction("Resume", () => sendHuman("resume"));
+        addAction("Cancel", () => sendHuman("cancel"), true);
+        return;
+      }
+      if (current.status === "delivered" && !current.patient_share.acknowledged) {
+        panel.style.display = "block";
+        note.style.display = "none";
+        document.querySelector("#panel-title").textContent = "Coinsurance";
+        document.querySelector("#panel-copy").textContent = "Delivered. The supplier bills Medicare. Pay records that she understands the illustrative 20%.";
+        addAction("Pay", acknowledge);
+        return;
+      }
+      panel.style.display = "none";
+    }
+
+    function addAction(label, onClick, ghost) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      if (ghost) button.className = "ghost";
+      button.addEventListener("click", onClick);
+      document.querySelector("#panel-actions").appendChild(button);
+    }
+
+    async function sendPatient(action) {
+      await fetch("/cases/" + caseId + "/patient", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action, message: document.querySelector("#panel-note").value})
+      });
+      document.querySelector("#panel-note").value = "";
+      refresh();
+    }
+
+    async function sendHuman(action) {
+      await fetch("/cases/" + caseId + "/human", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action, note: document.querySelector("#panel-note").value})
+      });
+      document.querySelector("#panel-note").value = "";
+      refresh();
+    }
+
+    async function acknowledge() {
+      await fetch("/cases/" + caseId + "/acknowledge", {method: "POST"});
+      refresh();
+    }
+
+    function listen() {
+      if (source) source.close();
+      source = new EventSource("/cases/" + caseId + "/events/stream");
+      source.onmessage = (message) => {
+        addEvent(JSON.parse(message.data));
+        refresh();
+      };
+      source.onerror = () => {};
+    }
+
+    document.querySelector("#start").addEventListener("click", async () => {
+      const response = await fetch("/cases", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({scenario: document.querySelector("#scenario").value})
+      });
+      snap = await response.json();
+      caseId = snap.case_id;
+      lastSeq = 0;
+      events = [];
+      const prior = await fetch("/cases/" + caseId + "/events?after=0");
+      (await prior.json()).forEach(addEvent);
+      listen();
+      refresh();
+    });
+
+    document.querySelector("#reset").addEventListener("click", async () => {
+      if (!caseId) return;
+      await fetch("/cases/" + caseId + "/reset", {method: "POST"});
+      if (source) source.close();
+      source = null;
+      caseId = null;
+      snap = null;
+      events = [];
+      lastSeq = 0;
+      selected = null;
+      panel.style.display = "none";
+      paint();
+    });
+
+    document.querySelector("#node-pcp").addEventListener("click", () => choose("pcp"));
+    document.querySelector("#node-patient").addEventListener("click", () => choose("patient"));
+    document.querySelector("#node-supplier").addEventListener("click", () => choose("supplier"));
+    paint();
+    window.addEventListener("resize", drawEdges);
+    setInterval(() => { if (caseId) refresh(); }, 2000);
+  </script>
+</body>
+</html>
