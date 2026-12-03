@@ -1,6 +1,6 @@
 # Care advocate demo
 
-One local process runs Eleanor Martinez's wheelchair case. LangGraph decides the next party. The model only writes the mock phone transcript and extracts fields from it.
+Two processes run Eleanor Martinez's wheelchair case. The API holds the graph and parses each transcript. The mock process writes the transcript and sends it over a WebSocket, one line at a time, then one final frame.
 
 ## Run
 
@@ -8,6 +8,7 @@ One local process runs Eleanor Martinez's wheelchair case. LangGraph decides the
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+uvicorn mock.app:app --host 0.0.0.0 --port 8001
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 

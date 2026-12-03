@@ -1,17 +1,13 @@
-"""Mock phone calls. A queue is the pub/sub: the generator publishes, the extractor consumes."""
+"""Phone calls. The mock process writes the transcript over a WebSocket. This process parses it."""
 
 from __future__ import annotations
 
-import asyncio
+import json
+import os
 
-from app.llm import chat, parse_json
+import websockets
 
-GENERATED = """You write a short phone transcript.
-The speakers are "Care Advocate" and "Office".
-The Office must state the outcome in plain words, using the facts below.
-Do not mention being a model, a simulation, or a planted outcome.
-Six to ten lines. No markdown.
-"""
+from app.llm import chat, load_env, parse_json
 
 EXTRACTED = """You extract structured fields from a phone transcript.
 Return one JSON object and nothing else.
@@ -21,35 +17,35 @@ If the office never answered, set reached to false or result to "no_answer" and 
 """
 
 
+def mock_url() -> str:
+    load_env()
+    return os.environ.get("MOCK_WS_URL", "ws://127.0.0.1:8001/calls")
+
+
+async def fetch_transcript(party: str, objective: str, planted: dict) -> str:
+    frames: list[str] = []
+    transcript = ""
+    async with websockets.connect(mock_url(), open_timeout=60, close_timeout=5, max_size=2_000_000) as socket:
+        await socket.send(json.dumps({"party": party, "objective": objective, "planted": planted}))
+        async for raw in socket:
+            message = json.loads(raw)
+            if message.get("type") == "frame":
+                frames.append(message.get("text") or "")
+            elif message.get("type") == "final":
+                transcript = message.get("transcript") or ""
+                break
+    return transcript or "\n".join(frames)
+
+
 async def place_call(party: str, objective: str, planted: dict, schema_hint: str) -> tuple[str, dict]:
-    queue: asyncio.Queue[str] = asyncio.Queue()
-
-    async def publish() -> None:
-        facts = "\n".join(f"{key}: {value}" for key, value in planted.items())
-        transcript = await chat(
-            GENERATED,
-            f"Party: {party}\nObjective: {objective}\nFacts the Office must convey:\n{facts}",
-        )
-        await queue.put(transcript)
-
-    async def consume() -> dict:
-        transcript = await queue.get()
-        raw = await chat(
-            EXTRACTED,
-            f"Objective: {objective}\nSchema: {schema_hint}\nTranscript:\n{transcript}",
-            json_mode=True,
-        )
-        try:
-            parsed = parse_json(raw)
-        except ValueError:
-            parsed = {"confidence": 0, "detail": "The transcript could not be parsed."}
-        parsed["_transcript"] = transcript
-        return parsed
-
-    producer = asyncio.create_task(publish())
+    transcript = await fetch_transcript(party, objective, planted)
+    raw = await chat(
+        EXTRACTED,
+        f"Objective: {objective}\nSchema: {schema_hint}\nTranscript:\n{transcript}",
+        json_mode=True,
+    )
     try:
-        parsed = await consume()
-    finally:
-        await producer
-    transcript = parsed.pop("_transcript")
+        parsed = parse_json(raw)
+    except ValueError:
+        parsed = {"confidence": 0, "detail": "The transcript could not be parsed."}
     return transcript, parsed
