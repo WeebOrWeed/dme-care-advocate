@@ -6,9 +6,9 @@ from math import asin, cos, radians, sin, sqrt
 
 from app.fixture import PATIENT, SUPPLIERS
 
-DAY_SECONDS = 2
-PATIENT_TIMEOUT_SECONDS = 40
-QUIET_TIMEOUT_SECONDS = 8
+DAY_SECONDS = 0.5
+PATIENT_TIMEOUT_SECONDS = 8
+QUIET_TIMEOUT_SECONDS = 3
 
 
 def miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

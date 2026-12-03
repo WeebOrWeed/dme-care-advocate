@@ -12,6 +12,8 @@ from typing_extensions import TypedDict
 from app.calls import place_call
 from app.policy import (
     DAY_SECONDS,
+    PATIENT_TIMEOUT_SECONDS,
+    QUIET_TIMEOUT_SECONDS,
     apply_resume,
     eligible_suppliers,
     escalation_reason,
@@ -448,7 +450,7 @@ def _interrupt_payload(snapshot) -> dict | None:
 
 async def _arm_patient_timeout(case_id: str, config: dict) -> None:
     case = store.get(case_id)
-    seconds = 8 if case["scenario"] == "patient_quiet" else 40
+    seconds = QUIET_TIMEOUT_SECONDS if case["scenario"] == "patient_quiet" else PATIENT_TIMEOUT_SECONDS
     try:
         await asyncio.sleep(seconds)
     except asyncio.CancelledError:

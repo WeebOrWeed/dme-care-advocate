@@ -12,7 +12,7 @@ GENERATED = """You write a short phone transcript.
 The speakers are "Care Advocate" and "Office".
 The Office must state the outcome in plain words, using the facts below.
 Do not mention being a model, a simulation, or a planted outcome.
-Six to ten lines. No markdown.
+Three or four lines. No markdown.
 """
 
 
@@ -31,6 +31,7 @@ async def calls(socket: WebSocket) -> None:
         transcript = await chat(
             GENERATED,
             f"Party: {body.get('party')}\nObjective: {body.get('objective')}\nFacts the Office must convey:\n{facts}",
+            max_tokens=160,
         )
         for line in transcript.splitlines():
             if line.strip():

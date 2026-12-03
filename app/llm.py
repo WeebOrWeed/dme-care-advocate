@@ -49,7 +49,7 @@ def _clean(content: str) -> str:
     return text
 
 
-async def chat(system: str, user: str, *, json_mode: bool = False) -> str:
+async def chat(system: str, user: str, *, json_mode: bool = False, max_tokens: int = 240) -> str:
     last_error = "no attempt"
     async with httpx.AsyncClient(timeout=60) as client:
         for key, base, model, provider in _candidates():
@@ -62,7 +62,7 @@ async def chat(system: str, user: str, *, json_mode: bool = False) -> str:
                     "model": model,
                     "messages": messages,
                     "temperature": 0,
-                    "max_tokens": 500,
+                    "max_tokens": max_tokens,
                 }
                 if json_mode:
                     body["response_format"] = {"type": "json_object"}

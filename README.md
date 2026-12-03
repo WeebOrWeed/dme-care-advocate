@@ -16,7 +16,7 @@ Open http://127.0.0.1:8000 and start a scenario.
 
 `happy` finds a supplier and a signed K0001 order. The other scenarios are `supplier_silent`, `wrong_code`, `order_lost`, `patient_quiet`, and `suppliers_exhausted`.
 
-Waits that stand for the next business day last a couple of seconds. The timeline says so. If Eleanor does not answer the call panel, `patient_quiet` times out in about 8 seconds and the other scenarios time out in about 40. Silence does not cancel the wheelchair.
+Waits that stand for the next business day last half a second, and the log says so. Each mock call is a few lines so it comes back quickly. If Eleanor does not answer the call panel, `patient_quiet` times out in about 3 seconds and the other scenarios time out in about 8. Silence does not cancel the wheelchair.
 
 ## What is stored
 
